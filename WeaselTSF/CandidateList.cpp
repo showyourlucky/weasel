@@ -8,6 +8,24 @@
 using namespace std;
 using namespace weasel;
 
+namespace {
+
+// 读取注册表 HKCU\Software\Rime\Weasel\ForceShowCandidateWindow。
+// 部分游戏在 BeginUIElement 时返回 FALSE 却不自绘候选窗（#1964），
+// 当该 DWORD 值非 0 时忽略 FALSE，强制创建并显示小狼毫候选窗。
+bool IsForceShowCandidateWindow() {
+  constexpr const LPCWSTR key = L"Software\\Rime\\Weasel";
+  constexpr const LPCWSTR value = L"ForceShowCandidateWindow";
+  DWORD type = 0;
+  DWORD data = 0;
+  DWORD size = sizeof(data);
+  const LSTATUS status = RegGetValue(HKEY_CURRENT_USER, key, value,
+                                     RRF_RT_REG_DWORD, &type, &data, &size);
+  return status == ERROR_SUCCESS && type == REG_DWORD && data != 0;
+}
+
+}  // namespace
+
 CCandidateList::CCandidateList(com_ptr<WeaselTSF> pTextService)
     : _ui(make_unique<UI>()), _tsf(pTextService), _pbShow(TRUE) {
   _cRef = 1;
@@ -308,6 +326,10 @@ void CCandidateList::StartUI() {
     });
   if (FAILED(pUIElementMgr->BeginUIElement(this, &_pbShow, &uiid)))
     return;
+  // 若宿主返回 FALSE 但用户开启了强制显示开关，则覆盖为 TRUE 以创建候选窗
+  if (!_pbShow && IsForceShowCandidateWindow()) {
+    _pbShow = TRUE;
+  }
   _uiStarted = true;
   // pUIElementMgr->UpdateUIElement(uiid);
   if (_pbShow) {
