@@ -188,8 +188,12 @@ int ServerImpl::Run() {
   // auto listener = boost::bind(&PipeServer::Listen, channel.get(), handler);
   //
   auto listener = [this](PipeMessage msg, PipeServer::Respond resp) -> void {
-    std::lock_guard guard(g_api_mutex);
-    HandlePipeMessage(msg, resp);
+    DWORD result = 0;
+    {
+      std::lock_guard guard(g_api_mutex);
+      HandlePipeMessage(msg, [&result](DWORD value) { result = value; });
+    }
+    resp(result);
   };
   pipeThread = std::make_unique<boost::thread>(
       [this, &listener]() { channel->Listen(listener); });
@@ -431,6 +435,8 @@ void PipeServer::Listen(ServerHandler const& handler) {
           [&handler, pipe, this] { _ProcessPipeThread(pipe, handler); });
     } catch (DWORD ex) {
       _FinalizePipe(pipe);
+      // accept 持续失败时退避，避免监听线程全速空转
+      ::Sleep(20);
     }
     boost::this_thread::interruption_point();
   }
