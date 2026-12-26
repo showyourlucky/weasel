@@ -423,7 +423,10 @@ void ServerImpl::HandlePipeMessage(PipeMessage pipe_msg, _Resp resp) {
 }
 
 PipeServer::PipeServer(std::wstring&& pn_cmd, SECURITY_ATTRIBUTES* s)
-    : PipeChannel(std::move(pn_cmd), s) {}
+    : PipeChannel(std::move(pn_cmd), s) {
+  // 服务端回包失败时直接断开退出工作线程，禁止反向调用客户端重连
+  allow_reconnect = false;
+}
 
 void PipeServer::Listen(ServerHandler const& handler) {
   for (;;) {

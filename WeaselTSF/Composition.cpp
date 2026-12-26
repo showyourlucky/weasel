@@ -209,22 +209,8 @@ STDMETHODIMP CGetTextExtentEditSession::DoEditSession(TfEditCookie ec) {
     }
     _pTextService->_SetCompositionPosition(rc);
   } else {
-    // 部分 UILess 游戏 GetTextExt 会失败或返回 (0,0)，若开启增强定位则退化到
-    // 前台窗口左上角，并确保刷出挂起的候选 UI，避免候选窗被吞掉。
-    if (_enhancedPosition) {
-      RECT rcForegroundWindow{};
-      HWND hwnd = GetForegroundWindow();
-      if (hwnd && ::GetWindowRect(hwnd, &rcForegroundWindow)) {
-        POINT pt{};
-        bool hasCaret = ::GetCaretPos(&pt);
-        rc.left = rcForegroundWindow.left + (hasCaret ? pt.x : 0);
-        rc.top = rcForegroundWindow.top + (hasCaret ? pt.y : 0);
-        rc.right = rc.left;
-        rc.bottom = rc.top + 1;
-        _pTextService->_SetCompositionPosition(rc);
-        return S_OK;
-      }
-    }
+    // 游戏未提供光标坐标时直接刷出挂起的候选 UI（使用面板默认左上角定位），
+    // 同时避免普通应用排版未就绪时把已有候选窗误跳到窗口左上角。
     _pTextService->_FlushPendingUI();
   }
   return S_OK;

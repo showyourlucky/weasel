@@ -77,6 +77,8 @@ class PipeChannelBase {
   // 单次管道 I/O / 连接等待超时；服务端保持 INFINITE，客户端设置有限值，
   // 避免算法服务无响应时把宿主 UI 线程无限拖死
   DWORD io_timeout = INFINITE;
+  // 是否允许发送失败时执行客户端重连（服务端实例必须设为 false）
+  bool allow_reconnect = true;
 
  private:
   /* Security attributes */
@@ -137,7 +139,13 @@ class PipeChannel : public PipeChannelBase {
     _Ensure();
     HANDLE* phandle = _GetPipeHandle();
     _Send(*phandle, msg);
-    return _ReceiveResponse();
+    try {
+      return _ReceiveResponse();
+    } catch (...) {
+      // 等待响应超时或异常时立即作废当前管道，防止迟到的旧响应造成后续错位
+      _FinalizePipe(*phandle);
+      throw;
+    }
   }
 
   void ClearBufferStream() {
@@ -184,10 +192,19 @@ class PipeChannel : public PipeChannelBase {
     try {
       _WritePipe(pipe, data_sz, pbuff);
     } catch (...) {
-      _Reconnect();
-      // _Reconnect 可能已更换线程本地句柄，重新取用再重写
-      pipe = *_GetPipeHandle();
-      _WritePipe(pipe, data_sz, pbuff);
+      if (!allow_reconnect) {
+        ClearBufferStream();
+        throw;
+      }
+      try {
+        _Reconnect();
+        // _Reconnect 可能已更换线程本地句柄，重新取用再重写
+        pipe = *_GetPipeHandle();
+        _WritePipe(pipe, data_sz, pbuff);
+      } catch (...) {
+        ClearBufferStream();
+        throw;
+      }
     }
     ClearBufferStream();
   }

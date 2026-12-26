@@ -664,26 +664,34 @@ void RimeWithWeaselHandler::_LoadAppInlinePreeditSet(WeaselSessionId ipc_id,
     session_status.style.force_show_candidate_window =
         m_base_style.force_show_candidate_window;
   }
-  if (session_status.style.force_show_candidate_window != force_show) {
-    session_status.__synced = false;
-  }
   if (!found) {
     session_status.style.inline_preedit = m_base_style.inline_preedit;
-    // load from schema.
+  }
+  if (!found || !found_force_show) {
+    // 未命中 app_options 时，继续按输入方案 schema 配置覆盖全局默认值
     RIME_STRUCT(RimeStatus, status);
     if (rime_api->get_status(session_id, &status)) {
       std::string schema_id = status.schema_id;
       RimeConfig config;
       if (rime_api->schema_open(schema_id.c_str(), &config)) {
         Bool value = False;
-        if (rime_api->config_get_bool(&config, "style/inline_preedit",
-                                      &value)) {
+        const char* kInlinePreeditKey = "style/inline_preedit";
+        if (!found &&
+            rime_api->config_get_bool(&config, kInlinePreeditKey, &value)) {
           session_status.style.inline_preedit = value;
+        }
+        const char* kForceKey = "style/force_show_candidate_window";
+        if (!found_force_show &&
+            rime_api->config_get_bool(&config, kForceKey, &value)) {
+          session_status.style.force_show_candidate_window = !!value;
         }
         rime_api->config_close(&config);
       }
       rime_api->free_status(&status);
     }
+  }
+  if (session_status.style.force_show_candidate_window != force_show) {
+    session_status.__synced = false;
   }
   if (session_status.style.inline_preedit != inline_preedit)
     _UpdateInlinePreeditStatus(ipc_id);
