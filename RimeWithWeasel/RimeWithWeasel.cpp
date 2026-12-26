@@ -441,6 +441,10 @@ void RimeWithWeaselHandler::_ReadClientInfo(WeaselSessionId ipc_id,
       for (const auto& pair : options) {
         DLOG(INFO) << "set app option: " << pair.first << " = " << pair.second;
         rime_api->set_option(session_id, pair.first.c_str(), Bool(pair.second));
+        if (pair.first == "force_show_candidate_window") {
+          session_status.style.force_show_candidate_window = Bool(pair.second);
+          session_status.__synced = false;
+        }
       }
     }
   }
@@ -636,7 +640,9 @@ void RimeWithWeaselHandler::_LoadAppInlinePreeditSet(WeaselSessionId ipc_id,
     return;
   m_last_app_name = app_name;
   bool inline_preedit = session_status.style.inline_preedit;
+  bool force_show = session_status.style.force_show_candidate_window;
   bool found = false;
+  bool found_force_show = false;
   if (!app_name.empty()) {
     auto it = m_app_options.find(app_name);
     if (it != m_app_options.end()) {
@@ -647,10 +653,19 @@ void RimeWithWeaselHandler::_LoadAppInlinePreeditSet(WeaselSessionId ipc_id,
                                Bool(pair.second));
           session_status.style.inline_preedit = Bool(pair.second);
           found = true;
-          break;
+        } else if (pair.first == "force_show_candidate_window") {
+          session_status.style.force_show_candidate_window = Bool(pair.second);
+          found_force_show = true;
         }
       }
     }
+  }
+  if (!found_force_show) {
+    session_status.style.force_show_candidate_window =
+        m_base_style.force_show_candidate_window;
+  }
+  if (session_status.style.force_show_candidate_window != force_show) {
+    session_status.__synced = false;
   }
   if (!found) {
     session_status.style.inline_preedit = m_base_style.inline_preedit;
@@ -1340,6 +1355,9 @@ void LoadWeaselUIStyle(RimeConfig* config,
   // get enhanced_position
   _RimeGetBool(config, "style/enhanced_position", initialize,
                style.enhanced_position, true, false);
+  // get force_show_candidate_window
+  _RimeGetBool(config, "style/force_show_candidate_window", initialize,
+               style.force_show_candidate_window, true, false);
   // get color scheme
   const int BUF_SIZE = 255;
   char buffer[BUF_SIZE + 1] = {0};

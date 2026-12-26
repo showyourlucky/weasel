@@ -231,6 +231,7 @@ struct UIStyle {
   bool ascii_tip_follow_cursor;
   bool paging_on_scroll;
   bool enhanced_position;
+  bool force_show_candidate_window;
   bool click_to_capture;
   HoverType hover_type;
   AntiAliasMode antialias_mode;
@@ -309,6 +310,7 @@ struct UIStyle {
         ascii_tip_follow_cursor(false),
         paging_on_scroll(false),
         enhanced_position(false),
+        force_show_candidate_window(false),
         click_to_capture(false),
         hover_type(NONE),
         antialias_mode(DEFAULT),
@@ -389,6 +391,7 @@ struct UIStyle {
         current_half_icon != st.current_half_icon ||
         current_full_icon != st.current_full_icon ||
         enhanced_position != st.enhanced_position ||
+        force_show_candidate_window != st.force_show_candidate_window ||
         click_to_capture != st.click_to_capture ||
         label_text_format != st.label_text_format ||
         min_width != st.min_width || max_width != st.max_width ||
@@ -454,6 +457,7 @@ void serialize(Archive& ar, weasel::UIStyle& s, const unsigned int version) {
   ar & s.current_half_icon;
   ar & s.current_full_icon;
   ar & s.enhanced_position;
+  ar & s.force_show_candidate_window;
   ar & s.click_to_capture;
   ar & s.label_text_format;
   // layout
